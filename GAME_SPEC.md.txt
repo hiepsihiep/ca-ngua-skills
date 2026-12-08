@@ -1,0 +1,116 @@
+# ĐẶC TẢ GAME CỜ CÁ NGỰA KỸ NĂNG
+
+## 1. Mục tiêu & Kiến trúc
+- Web game Cờ Cá Ngựa chơi online nhiều người trên trình duyệt (chạy tốt trên cả PC và Mobile).
+- Hỗ trợ phòng chờ ghép đội (Solo 2–4 người hoặc 2vs2), chế độ người xem (Watch / Caster trễ 3 phút), và mở rộng đấu rank (đăng nhập tài khoản Google).
+- Nguyên tắc tách biệt:
+  - Toàn bộ logic game (trạng thái lượt/phase, xúc xắc, nước đi hợp lệ, nhận/kích hoạt kỹ năng, bẫy, điểm may mắn, tính điểm, thắng/thua) nằm ở Game Engine tách biệt khỏi UI.
+  - Mọi hành động (tung xúc xắc, di chuyển, đá quân, đặt/kích hoạt bẫy, dùng kỹ năng, hết giờ) đều sinh ra sự kiện có mốc thời gian (timestamp) để phục vụ animation, kích hoạt âm thanh (SFX), đồng bộ realtime và luồng Watch Game trễ 3 phút.
+
+## 2. Chế độ chơi & Tính điểm
+- Số lượng: Tối thiểu 2 người, tối đa 4 người.
+- Chế độ chơi riêng lẻ (Solo): Ai hoàn thành 4 quân tại các ô chuồng {3, 4, 5, 6} trước sẽ thắng.
+- Chế độ 2vs2 (Chia đội):
+  - Đồng đội không thể đá lẫn nhau, nhưng vẫn chặn đường nhau như bình thường.
+  - Khi một người chơi đưa đủ 4 quân vào các ô chuồng {3, 4, 5, 6}, người đó hoàn thành phần chơi của mình và ngừng tung xúc xắc hỗ trợ đồng đội.
+  - Xếp hạng về đích cá nhân tính điểm cho đội: Về 1 (3đ), Về 2 (2đ), Về 3 (1đ), Về 4 (0đ). Đội có tổng điểm cao hơn thắng; bằng điểm là Hòa.
+
+## 3. Cấu trúc Lượt chơi (2 Phase — 10s mỗi Phase)
+- **Phase 1 — Chuẩn bị & Tung xúc xắc (tối đa 10 giây):**
+  - Người chơi có 10 giây để chọn kích hoạt kỹ năng (Dạng 1 Tấn công, Dạng 2 Đặt bẫy) hoặc kích hoạt Điểm May Mắn (nếu đủ 10 điểm).
+  - Người chơi có thể bấm nút **Quay ngay** để kết thúc sớm Phase 1; nếu hết 10 giây chưa bấm, hệ thống tự động chuyển sang quay xúc xắc.
+  - Xúc xắc được tung và lập tức chuyển sang **Phase 2**.
+- **Phase 2 — Chọn quân & Thi triển nước đi (tối đa 10 giây):**
+  - Người chơi có 10 giây để chọn 1 quân cờ đang có **nước đi/xuất quân khả dụng** nhằm thực hiện kết quả xúc xắc vừa quay.
+  - Nếu **không có quân nào** có nước đi khả dụng: bỏ qua bước đi và chuyển sang lượt tiếp theo (hoặc lượt thưởng nếu đủ điều kiện).
+  - Nếu **hết 10 giây** mà người chơi chưa chọn quân: hệ thống tự động chọn ngẫu nhiên 1 quân cờ **trong nhóm quân có nước đi khả dụng** để thực hiện nước đi.
+  - Sau khi hoàn tất nước đi của lượt, xử lý thưởng lượt (nếu quay ra 1-6 hoặc đôi và chưa vượt quá giới hạn thưởng tối đa 2 lần liên tiếp / tối đa 3 lần quay trong chuỗi); nếu không được thưởng lượt thì sang lượt người chơi tiếp theo.
+
+## 4. Tung xúc xắc & Thưởng lượt
+- Mỗi lần tung gồm 2 viên xúc xắc (giá trị 1–6 mỗi viên).
+- Điều kiện xuất quân: Tung ra (1 và 6) HOẶC (2 mặt giống nhau / đôi). Tối đa 4 quân trên bàn. Không được xuất quân nếu ô xuất quân đang có quân của mình hoặc quân đồng minh.
+- Thưởng lượt:
+  - Tung ra (1 và 6) hoặc (đôi) được thưởng thêm lượt, nhưng KHÔNG được thưởng 3 lần liên tục (nếu đạt điều kiện ở lượt thưởng thứ 3 trong chuỗi thì chỉ đi nốt lượt đó và kết thúc chuỗi tung).
+  - Đá quân đối thủ KHÔNG tự động thưởng thêm lượt (chỉ thêm lượt nếu chính lượt đó tung ra đôi hoặc 1-6).
+
+## 5. Di chuyển, Chặn đường & Đá quân
+- Tổng bước di chuyển mặc định của 1 quân là (d1 + d2), trừ Đôi 1 (1-1) được chọn đi 1 ô hoặc 2 ô, hoặc khi có kỹ năng/hiệu ứng đặc biệt tác động.
+- Bắt buộc đi: Nếu có ít nhất 1 quân hợp lệ có thể đi/xuất quân, người chơi bắt buộc phải thực hiện; nếu không có nước đi hợp lệ, bỏ qua lượt.
+- Hướng đi ngược chiều kim đồng hồ trên vòng chạy chung; không được đi xuyên qua bất kỳ quân nào khác (cả quân mình, đồng minh lẫn đối thủ), trừ khi có kỹ năng cho phép.
+- Đá quân: Điểm dừng cuối cùng trùng vị trí quân đối thủ (đường đi không bị chặn) sẽ đá quân đối thủ về lại bãi chờ ban đầu và đứng vào ô đó. (Nếu vừa xuất quân và tại ô xuất phát có quân đối thủ, đá ngay quân đối thủ đó).
+
+## 6. Vào chuồng & Về đích
+- Dãy chuồng 1–6 (1 thấp nhất -> 6 cao nhất) của mỗi màu chỉ dành cho quân của chính người chơi đó; người chơi khác chỉ đi ngang qua cửa chuồng trên vòng chạy chung.
+- Đếm bước trực tiếp từ vị trí hiện tại trên đường chạy qua cửa chuồng vào dãy chuồng 6 ô, miễn đường đi không bị chặn (cả ngoài đường lẫn trong chuồng).
+- Quân ở ô chuồng < 6 chỉ được nhích lên 1 ô mỗi lần tung ra 2 mặt xúc xắc giống nhau (đôi), bất kể đôi nào.
+- Điều kiện hoàn thành cá nhân: 4 quân nằm gọn tại các ô chuồng {3, 4, 5, 6}.
+
+## 7. Cơ chế Kỹ năng đặc biệt
+- Mỗi quân cờ có tối đa 3 ô kỹ năng, tương ứng 3 dạng khác nhau (mỗi quân chỉ giữ tối đa 1 kỹ năng của mỗi dạng tại cùng một thời điểm).
+- Khi mới xuất phát, quân cờ không có kỹ năng (trừ khi vừa xuất quân đã đá ngay đối thủ đứng tại ô xuất phát).
+- Cách nhận kỹ năng:
+  1. Đi ngang qua (hoặc dừng tại) cửa chuồng của người chơi khác.
+  2. Đá thành công 1 quân cờ đối thủ (bao gồm cả đá ngay khi xuất quân).
+  - Khi nhận kỹ năng, chỉ random trong các dạng kỹ năng mà quân cờ hiện CHƯA có; nếu đã đủ cả 3 dạng thì không nhận thêm.
+- Quy tắc hiển thị thông tin (Visibility):
+  - Bản thân & Đồng đội (2v2): Xem được đầy đủ cả Dạng kỹ năng lẫn Tên/Chi tiết hiệu ứng (trừ khi người chơi bật chế độ ẩn / Anti-snipe).
+  - Đối thủ: Chỉ nhìn thấy quân cờ đang có Dạng kỹ năng nào (Tấn công / Đặt bẫy / Bị động), KHÔNG biết chi tiết kỹ năng cụ thể.
+- Phân loại 3 dạng kỹ năng:
+  - **Dạng 1 — Tấn công (Active):** Chọn kích hoạt trong Phase 1 (trước khi tung xúc xắc). Có thể kích hoạt cho nhiều quân trong cùng lượt (chỉ quân được chọn mới hưởng hiệu ứng). Nếu đã kích hoạt và tung xúc xắc xong nhưng không di chuyển quân đó ở Phase 2, kỹ năng vẫn bị tiêu hao (mất đi).
+  - **Dạng 2 — Đặt bẫy (Active):** Chọn kích hoạt trong Phase 1 (chỉ áp dụng khi quân đang đứng trên đường chạy ngoài chuồng). Bẫy được đặt ngay tại ô quân đó đang đứng, nhưng chỉ BẮT ĐẦU HOẠT ĐỘNG sau khi quân đặt bẫy rời khỏi ô đó.
+    - Đối thủ thấy có bẫy tại ô đó nhưng không biết loại bẫy gì; đồng minh thấy rõ chi tiết bẫy và không bị ảnh hưởng bởi bẫy của đồng đội.
+    - Nếu quân vừa đặt bẫy nhưng chưa kịp rời khỏi ô đó đã bị đối thủ đá, bẫy bị vô hiệu hóa và biến mất.
+  - **Dạng 3 — Bị động (Passive):** Tự động hoạt động theo quy tắc phòng thủ của từng kỹ năng, không cần kích hoạt thủ công.
+
+### 7.1. Pool Kỹ năng Chi tiết
+
+#### Dạng 1 — Tấn công (Active)
+1. **Cuồng Nộ:**
+   - **Hiệu ứng:** Trong lượt này, quân được chọn **không bị chặn đường** bởi bất kỳ quân cờ nào trên lộ trình di chuyển (kể cả ngoài vòng chạy chung lẫn trong dãy chuồng của mình).
+   - **Điểm dừng cuối cùng:** Nếu dừng đúng tại ô đang có **bất kỳ quân cờ nào khác** (quân đối thủ, quân đồng đội trong 2v2, hoặc quân khác của chính bản thân), quân này sẽ **đá quân đó về bãi chờ** và chiếm lấy ô đó.
+   - **Tương tác & Thưởng:** Kỹ năng Bị động phòng thủ của mục tiêu vẫn kích hoạt bình thường; chỉ được nhận thêm kỹ năng mới khi đá thành công **quân đối thủ** (đá đồng đội hoặc quân bản thân không tính).
+2. **Tấn Công Lan:**
+   - **Hiệu ứng:** Khi quân được chọn kết thúc bước đi tại một ô hợp lệ trên **vòng đường chạy chung**, ngoài việc đá quân đối thủ tại ô dừng chân (ô kết quả), xung lực còn quét sang **1 ô ngay phía trước** và **1 ô ngay phía sau** trên vòng chạy chung để đá toàn bộ **quân đối thủ** đang đứng ở hai ô đó về bãi chờ.
+   - **Tương tác & Vị trí:** Không làm hại quân của mình hoặc đồng đội ở 2 ô xung quanh; quân thi triển giữ nguyên vị trí tại ô kết quả; kỹ năng Bị động phòng thủ của từng mục tiêu hoạt động độc lập (nếu mục tiêu tại ô kết quả có *Né Tránh*, toàn bộ *Tấn Công Lan* bị vô hiệu hóa).
+
+#### Dạng 2 — Đặt bẫy (Active)
+1. **Hầm Chông:**
+   - **Hiệu ứng:** Dùng **1 lần**. Chỉ kích hoạt khi quân đối thủ **dừng chân đúng tại ô bẫy** (đi ngang qua không kích hoạt). Khi sập, lập tức **tiêu diệt quân đối thủ về bãi chờ** và bẫy biến mất.
+   - **Tương tác Bị động:** Bị động chống tiêu diệt (*Bất Tử 1 Lần*) hóa giải được và tiêu hao bẫy; bị động chống đá thông thường (*Né Tránh*) không ngăn được *Hầm Chông*. Không tác động lên quân bản thân và đồng đội.
+2. **Làm Chậm:**
+   - **Hiệu ứng:** Dùng **1 lần**. Kích hoạt khi quân đối thủ **đi ngang qua hoặc dừng chân tại ô bẫy**, sau đó bẫy biến mất.
+   - **Trạng thái bất lợi:** Gắn hiệu ứng **Làm Chậm** lên **riêng quân cờ đối thủ vừa chạm bẫy** (không ảnh hưởng các quân khác của đối thủ), kéo dài trong **3 lần quân cờ đó được chọn di chuyển**. Mỗi lần di chuyển quân đó trong thời gian hiệu lực, giá trị bước đi bị **-2**; nếu kết quả sau khi trừ nhỏ hơn hoặc bằng 2 thì **về 0**. Không tác động lên quân bản thân và đồng đội.
+
+#### Dạng 3 — Bị động (Passive)
+1. **Bất Tử 1 Lần:**
+   - **Hiệu ứng:** Tự động kích hoạt **1 lần** rồi biến mất khi quân cờ sở hữu kỹ năng sắp bị đưa về bãi chờ (do bị đá từ nước đi thường, *Cuồng Nộ*, *Tấn Công Lan* hoặc sập bẫy *Hầm Chông*).
+   - **Phạm vi:** Chỉ chống chết quân (về bãi chờ); không chống lại và không tiêu hao khi gặp các hiệu ứng không gây chết quân (như *Làm Chậm*). Khi kích hoạt, quân giữ nguyên vị trí và bên tấn công không được tính là đá thành công.
+2. **Né Tránh (2 lần):**
+   - **Hiệu ứng:** Có tối đa **2 lần sử dụng** (tiêu hao 1 lần mỗi khi kích hoạt và biến mất sau khi dùng hết). Tự động kích hoạt để né các đòn đá từ nước đi thường, xuất quân đè ô, *Cuồng Nộ* và *Tấn Công Lan*.
+   - **Phạm vi & Khắc chế:** Không né được bẫy tiêu diệt (*Hầm Chông*) và các hiệu ứng khống chế không gây đá (*Làm Chậm*). Khi né thành công đòn tấn công trực diện, quân né giữ nguyên vị trí và quân tấn công phải dừng ở 1 ô phía trước ô mục tiêu (không tính là đá thành công).
+   - **Tương tác đặc biệt với *Tấn Công Lan*:** Nếu quân sở hữu *Né Tránh* đứng tại **chính ô kết quả** của *Tấn Công Lan*, cú né sẽ **vô hiệu hóa hoàn toàn đòn *Tấn Công Lan***, giúp toàn bộ quân cờ ở **1 ô trước** và **1 ô sau** an toàn. Nếu đứng ở 1 ô trước hoặc 1 ô sau, chỉ tự cứu bản thân.
+
+## 8. Cơ chế Điểm May Mắn (Thay đổi xúc xắc)
+- Tích điểm: Mỗi lượt tung xúc xắc có kết quả KHÔNG phải đôi và KHÔNG phải (1-6) sẽ cộng +1 Điểm May Mắn cho người chơi (tối đa 10 điểm; nếu không kích hoạt thì dừng ở mức 10, không tăng thêm).
+- Công khai thông tin: Tất cả người chơi đều nhìn thấy số Điểm May Mắn hiện tại của nhau.
+- Kích hoạt: Khi đạt đủ 10 điểm, ở Phase 1 của lượt tiếp theo, người chơi có thể chọn tiêu hao 10 điểm (về 0) để chọn 1 trong 5 đặc quyền:
+  1. Chỉ tung ra tổng chẵn.
+  2. Chỉ tung ra tổng lẻ.
+  3. Chỉ tung ra tổng <= 6.
+  4. Chỉ tung ra tổng > 6.
+  5. Xuất quân ngay lập tức (đưa 1 quân từ bãi chờ ra ô xuất phát nếu hợp lệ, không cần tung xúc xắc và kết thúc lượt đi của pha này).
+
+## 9. Giao diện (Responsive), Animation, Anti-Snipe & Watch Game
+- **Thiết kế Responsive (PC & Mobile):** Giao diện tự động thích ứng cho cả màn hình ngang trên máy tính (bàn cờ ở giữa, bảng kỹ năng và nhật ký diễn biến ở hai bên) lẫn màn hình dọc trên trình duyệt điện thoại (bàn cờ ở trên, thanh thao tác và kỹ năng ở dưới để bấm thuận tiện bằng một tay).
+- **Animation:** Mọi hành động (tung xúc xắc, di chuyển từng bước qua các ô, đá quân văng về bãi chờ, đặt/kích hoạt bẫy, nhận/kích hoạt kỹ năng, nhích chuồng) đều có animation chuyển động mượt và khóa thao tác tạm thời trong lúc animation đang chạy để tránh bấm chồng lỗi.
+- **Anti-Snipe (Chế độ Streamer):** Người chơi có thể bật chế độ ẩn/che thông tin kỹ năng đang sở hữu trên giao diện để tránh bị stream snipe; thông tin chi tiết kỹ năng chỉ hiển thị khi người chơi di chuột (hover) trực tiếp vào kỹ năng/quân cờ đó.
+- **Watch Game (Spectator trễ 3 phút):** Chế độ xem trận đấu trực tiếp dành cho caster/khán giả xem toàn bộ thông tin bàn cờ và kỹ năng nhưng trạng thái hiển thị bị trễ **180 giây (3 phút)** so với diễn biến thực tế.
+
+## 10. Hình ảnh, Icon, Nhạc nền & Hiệu ứng âm thanh (Assets & Audio)
+- **Tổ chức tài nguyên:** Toàn bộ hình ảnh, icon tùy chỉnh và file âm thanh được lưu gọn trong `public/assets/` (`images/`, `icons/`, `audio/`), ưu tiên định dạng nhẹ (`.svg`, `.webp`, `.mp3`/`.ogg`) để tải nhanh trên trình duyệt.
+- **Hệ thống Hình ảnh & Icon:**
+  - Giai đoạn đầu (Mốc 1–2) dùng đồ họa vector SVG sắc nét và bộ icon chuẩn (`lucide-react`) để phân biệt rõ 4 phe màu, dấu hiệu 3 dạng kỹ năng (Tấn công / Đặt bẫy / Bị động) trên quân cờ và bẫy trên bàn cờ; giai đoạn hoàn thiện (Mốc 3–4) nâng cấp sang bộ minh họa bàn cờ, quân ngựa và icon kỹ năng riêng.
+- **Hệ thống Âm thanh (Audio Manager):**
+  - **Hiệu ứng âm thanh (SFX):** Gắn với từng sự kiện trong game gồm: *lắc/tung xúc xắc, tiếng bước nhảy quân cờ, xuất quân, đá quân, nhận kỹ năng mới, kích hoạt kỹ năng/đặt bẫy, sập bẫy, kích hoạt Điểm May Mắn, đếm ngược 3 giây cuối phase, và nhạc chiến thắng/hòa*.
+  - **Nhạc nền (BGM):** Nhạc nền nhẹ nhàng ở sảnh chờ và kịch tính hơn trong trận đấu (hỗ trợ vòng lặp mượt).
+  - **Điều khiển & Tương thích trình duyệt:** Có nút bật/tắt âm thanh nhanh (Mute) và thanh điều chỉnh âm lượng riêng cho **BGM** và **SFX**; tự động mở khóa ngữ cảnh âm thanh (AudioContext) sau thao tác click đầu tiên của người chơi theo đúng chính sách của trình duyệt Chrome.
